@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a new tool or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use case
+      description: What should an agent be able to do, and why?
+    validations:
+      required: true

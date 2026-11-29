@@ -1,0 +1,41 @@
+# Example: run alexandrie-mcp next to MetaMCP (or any MCP client) on a private network.
+#
+#   cp .env.example .env   # fill in ALEXANDRIE_* and MCP_AUTH_TOKEN
+#   docker compose -f docker-compose.example.yml up -d
+#
+# In MetaMCP add a "Streamable HTTP" server:
+#   URL:    http://alexandrie-mcp:3000/mcp
+#   Header: Authorization: Bearer <MCP_AUTH_TOKEN>
+
+services:
+  alexandrie-mcp:
+    image: ghcr.io/oliverhees/alexandrie-mcp:latest
+    # build: .
+    container_name: alexandrie-mcp
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HTTP_HOST: 0.0.0.0
+      MCP_HTTP_PORT: 3000
+    # Not published to the host on purpose – only reachable inside the Docker network.
+    # Uncomment to expose locally for testing:
+    # ports:
+    #   - "127.0.0.1:3000:3000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    networks:
+      - mcp
+
+networks:
+  mcp:
+    # Put MetaMCP into the same network, e.g. `external: true` + name of MetaMCP's network.
+    name: mcp
