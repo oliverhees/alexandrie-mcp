@@ -66,7 +66,7 @@ docker compose -f docker-compose.example.yml up -d
 ```
 
 Endpoint: `http://alexandrie-mcp:3000/mcp` with header `Authorization: Bearer <MCP_AUTH_TOKEN>`.
-Full walkthrough: **[docs/METAMCP.md](docs/METAMCP.md)**.
+Full walkthrough: **[docs/METAMCP.md](docs/METAMCP.md)** · Coolify: **[docs/COOLIFY.md](docs/COOLIFY.md)**.
 
 ### 2c. From source
 

@@ -59,6 +59,8 @@ docker compose -f docker-compose.example.yml up -d
 
 📖 Ausführlich mit Fehlerbehebung: [docs/METAMCP.md](docs/METAMCP.md)
 
+☁️ Deployment über **Coolify**: [docs/COOLIFY.md](docs/COOLIFY.md)
+
 ---
 
 ## 🧰 Die Werkzeuge (Kurzfassung)
