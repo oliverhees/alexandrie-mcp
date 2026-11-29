@@ -1,7 +1,7 @@
 {
   "name": "alexandrie-mcp",
-  "version": "1.0.0",
-  "description": "Model Context Protocol (MCP) server for Alexandrie \u2013 the self-hosted, open-source knowledge base. Lets AI agents read, search, write and organize notes, workspaces, Kanban boards, sharing and files.",
+  "version": "1.0.1",
+  "description": "Model Context Protocol (MCP) server for Alexandrie – the self-hosted, open-source knowledge base. Lets AI agents read, search, write and organize notes, workspaces, Kanban boards, sharing and files.",
   "license": "MIT",
   "type": "module",
   "author": "Aiianer (https://aiianer.de)",

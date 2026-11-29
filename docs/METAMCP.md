@@ -97,11 +97,17 @@ Use **different Alexandrie service accounts** per instance for a clean audit tra
 
 ## Troubleshooting
 
-| Symptom                                  | Fix                                                                                                            |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `401 Unauthorized` from the MCP endpoint | Bearer token in MetaMCP ≠ `MCP_AUTH_TOKEN`.                                                                    |
-| `403 Host header not allowed`            | Add the host MetaMCP connects to (e.g. `alexandrie-mcp:3000`) to `MCP_ALLOWED_HOSTS`.                          |
-| `404 Session not found`                  | Session expired (`MCP_SESSION_TTL_SECONDS`) – MetaMCP reconnects automatically; or use `MCP_STATELESS=true`.   |
-| `Authentication with Alexandrie failed`  | Wrong credentials, 2FA without `ALEXANDRIE_TOTP_SECRET`, or `CONFIG_DISABLE_NATIVE_LOGIN=true` on the backend. |
-| `response was not valid JSON`            | `ALEXANDRIE_API_URL` points to the frontend instead of the backend API.                                        |
-| Uploads fail with 500                    | S3/MinIO is not configured in Alexandrie.                                                                      |
+**First step for every problem:** set `LOG_LEVEL=debug` on alexandrie-mcp, redeploy, reproduce, and read the logs.
+Every rejected request is logged as `HTTP request rejected` with status, reason and the `host` the client used.
+With `debug` you also see every MCP call (`initialize`, `tools/list`, …) – if you see `MCP session started` but no
+`tools/list`, MetaMCP has not asked for tools yet (open the namespace's _Tools_ tab / refresh the server).
+
+| Symptom                                  | Fix                                                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connected, but **0 tools**               | Check the logs (see above). Usually a `403` for the host (fix `MCP_ALLOWED_HOSTS`) or `401` (token), or the server was not added to the namespace / the namespace tools were not refreshed. |
+| `401 Unauthorized` from the MCP endpoint | Bearer token in MetaMCP ≠ `MCP_AUTH_TOKEN`.                                                                                                                                                 |
+| `403 Host header not allowed`            | Add the host MetaMCP connects to (e.g. `alexandrie-mcp:3000`) to `MCP_ALLOWED_HOSTS`.                                                                                                       |
+| `404 Session not found`                  | Session expired (`MCP_SESSION_TTL_SECONDS`) – MetaMCP reconnects automatically; or use `MCP_STATELESS=true`.                                                                                |
+| `Authentication with Alexandrie failed`  | Wrong credentials, 2FA without `ALEXANDRIE_TOTP_SECRET`, or `CONFIG_DISABLE_NATIVE_LOGIN=true` on the backend.                                                                              |
+| `response was not valid JSON`            | `ALEXANDRIE_API_URL` points to the frontend instead of the backend API.                                                                                                                     |
+| Uploads fail with 500                    | S3/MinIO is not configured in Alexandrie.                                                                                                                                                   |
