@@ -179,6 +179,11 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<RunningH
     const body = method === 'POST' ? await readJsonBody(req, t.maxBodyBytes) : undefined;
     const sessionHeader = req.headers['mcp-session-id'];
     const sessionId = Array.isArray(sessionHeader) ? sessionHeader[0] : sessionHeader;
+    logger.debug('MCP request', {
+      http: method,
+      rpc: Array.isArray(body) ? body.map(m => (m as { method?: string })?.method) : (body as { method?: string } | undefined)?.method,
+      session: sessionId ?? null,
+    });
 
     if (t.stateless) {
       if (method !== 'POST') throw new HttpError(405, 'Only POST is supported in stateless mode');
@@ -233,6 +238,19 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<RunningH
     await transport.handleRequest(req, res, body);
   };
 
+  /** Rejected requests are logged (without secrets) so misconfigured clients are easy to diagnose. */
+  const logRejection = (req: IncomingMessage, path: string, status: number, reason: string) => {
+    logger.warn('HTTP request rejected', {
+      status,
+      reason,
+      method: req.method,
+      path: path.slice(0, 200),
+      host: String(req.headers.host ?? '').slice(0, 200),
+      ...(req.headers.origin ? { origin: String(req.headers.origin).slice(0, 200) } : {}),
+      ...(status === 403 && reason.includes('Host') ? { hint: 'add this host to MCP_ALLOWED_HOSTS' } : {}),
+    });
+  };
+
   const httpServer = createHttpServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
@@ -259,16 +277,19 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<RunningH
 
       if (!originAllowed(req.headers.origin, t)) throw new HttpError(403, 'Forbidden: Origin not allowed');
       if (!limiter.allow(clientKey(req, t.trustProxy))) {
+        logRejection(req, url.pathname, 429, 'rate limit exceeded');
         jsonRpcError(res, 429, 'Too many requests', { 'Retry-After': '60' });
         return;
       }
       if (t.authToken && !tokenMatches(req.headers.authorization, t.authToken)) {
+        logRejection(req, url.pathname, 401, req.headers.authorization ? 'wrong bearer token' : 'missing Authorization header');
         jsonRpcError(res, 401, 'Unauthorized', { 'WWW-Authenticate': 'Bearer realm="alexandrie-mcp"' });
         return;
       }
       await handleMcp(req, res);
     } catch (err) {
       if (err instanceof HttpError) {
+        logRejection(req, url.pathname, err.status, err.message);
         jsonRpcError(res, err.status, err.message);
       } else {
         logger.error('HTTP handler error', { error: (err as Error).message });

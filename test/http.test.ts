@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
-import { silentLogger } from '../src/logger.js';
+import { createLogger, silentLogger } from '../src/logger.js';
 import { createAlexandrieClient, createServer } from '../src/server.js';
 import { RateLimiter, startHttpServer, tokenMatches, type RunningHttpServer } from '../src/transports/http.js';
 import { createFakeAlexandrie } from './helpers/fake-alexandrie.js';
@@ -120,5 +120,37 @@ describe('helpers', () => {
     now = 60_000;
     expect(rl.allow('a')).toBe(true);
     expect(new RateLimiter(0).allow('x')).toBe(true);
+  });
+});
+
+describe('rejection logging', () => {
+  it('logs rejected requests with a hint but without secrets', async () => {
+    const lines: string[] = [];
+    const logger = createLogger('warn', l => lines.push(l));
+    const config = loadConfig({ ...BASE_ENV, MCP_TRANSPORT: 'http', MCP_AUTH_TOKEN: TOKEN } as NodeJS.ProcessEnv);
+    config.transport.port = 0;
+    const client = createAlexandrieClient(config, logger, createFakeAlexandrie().fetch);
+    const srv = await startHttpServer({ config, logger, createMcpServer: () => createServer({ config, logger, client }).server });
+    const u = new URL(srv.url);
+    const send = (headers: Record<string, string>) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request(
+          { host: u.hostname, port: u.port, path: '/mcp', method: 'POST', headers: { 'content-type': 'application/json', ...headers } },
+          res => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          },
+        );
+        req.on('error', reject);
+        req.end('{}');
+      });
+    expect(await send({ host: 'metamcp-container:3000', authorization: `Bearer ${TOKEN}` })).toBe(403);
+    expect(await send({ host: 'localhost', authorization: 'Bearer super-secret-wrong-token' })).toBe(401);
+    await srv.close();
+    const entries = lines.map(l => JSON.parse(l)).filter(e => e.msg === 'HTTP request rejected');
+    expect(entries[0]).toMatchObject({ status: 403, host: 'metamcp-container:3000', hint: 'add this host to MCP_ALLOWED_HOSTS' });
+    expect(entries[1]).toMatchObject({ status: 401, reason: 'wrong bearer token' });
+    expect(lines.join('\n')).not.toContain('super-secret-wrong-token');
+    expect(lines.join('\n')).not.toContain(TOKEN);
   });
 });
