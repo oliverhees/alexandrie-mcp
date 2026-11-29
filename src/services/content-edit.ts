@@ -1,4 +1,5 @@
 import { ToolInputError } from '../alexandrie/errors.js';
+import { parseAtxHeading, trimChar, trimEndChar, trimStartChar } from '../util/strings.js';
 
 /**
  * Pure, deterministic text edit operations for Markdown documents.
@@ -36,17 +37,15 @@ function findHeadings(lines: string[]): Heading[] {
       return;
     }
     if (inFence) return;
-    const m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/);
-    if (m) out.push({ line: i, level: m[1]!.length, title: m[2]!.trim() });
+    const h = parseAtxHeading(line);
+    if (h) out.push({ line: i, level: h.level, title: h.title });
   });
   return out;
 }
 
 function normalizeHeading(h: string): string {
-  return h
-    .replace(/^#{1,6}\s+/, '')
-    .trim()
-    .toLowerCase();
+  const parsed = parseAtxHeading(h.trim());
+  return (parsed ? parsed.title : h).trim().toLowerCase();
 }
 
 function locateSection(lines: string[], heading: string): { start: number; bodyStart: number; end: number } {
@@ -79,7 +78,7 @@ function countOccurrences(haystack: string, needle: string): number {
 function joinBlock(a: string, b: string): string {
   if (!a) return b;
   if (!b) return a;
-  return `${a.replace(/\n+$/, '')}\n\n${b.replace(/^\n+/, '')}`;
+  return `${trimEndChar(a, '\n')}\n\n${trimStartChar(b, '\n')}`;
 }
 
 /** Apply all operations in order. Throws (and changes nothing) if any operation fails. */
@@ -114,7 +113,7 @@ export function applyContentOperations(original: string, ops: ContentOperation[]
       case 'insert_after_heading': {
         const lines = content.split('\n');
         const sec = locateSection(lines, op.heading);
-        lines.splice(sec.bodyStart, 0, '', ...op.text.replace(/\n+$/, '').split('\n'));
+        lines.splice(sec.bodyStart, 0, '', ...trimEndChar(op.text, '\n').split('\n'));
         content = lines.join('\n');
         applied.push(label);
         break;
@@ -122,7 +121,7 @@ export function applyContentOperations(original: string, ops: ContentOperation[]
       case 'replace_section': {
         const lines = content.split('\n');
         const sec = locateSection(lines, op.heading);
-        const body = ['', ...op.text.replace(/^\n+|\n+$/g, '').split('\n'), ''];
+        const body = ['', ...trimChar(op.text, '\n').split('\n'), ''];
         lines.splice(sec.bodyStart, sec.end - sec.bodyStart, ...body);
         content = lines.join('\n');
         applied.push(label);

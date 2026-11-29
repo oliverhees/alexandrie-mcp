@@ -5,6 +5,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { isLoopbackHost, type Config } from '../config.js';
 import type { Logger } from '../logger.js';
+import { trimEndChar } from '../util/strings.js';
 import { NAME, VERSION } from '../version.js';
 
 export interface HttpServerOptions {
@@ -37,10 +38,11 @@ function sha256(v: string): Buffer {
 
 /** Constant-time bearer token comparison. */
 export function tokenMatches(header: string | undefined, expected: string): boolean {
-  if (!header) return false;
-  const m = header.match(/^Bearer\s+(.+)$/i);
-  if (!m) return false;
-  return timingSafeEqual(sha256(m[1]!.trim()), sha256(expected));
+  if (!header || header.length > 4096) return false;
+  if (header.slice(0, 7).toLowerCase() !== 'bearer ') return false;
+  const token = header.slice(7).trim();
+  if (!token) return false;
+  return timingSafeEqual(sha256(token), sha256(expected));
 }
 
 /** Simple fixed-window rate limiter per client key. */
@@ -81,7 +83,8 @@ function hostAllowed(hostHeader: string | undefined, config: Config['transport']
 
 function originAllowed(origin: string | undefined, config: Config['transport']): boolean {
   if (!origin) return true; // non-browser clients (MetaMCP, SDKs) do not send Origin
-  const o = origin.replace(/\/+$/, '').toLowerCase();
+  if (origin.length > 2048) return false;
+  const o = trimEndChar(origin, '/').toLowerCase();
   if (config.allowedOrigins.includes('*')) return true;
   if (config.allowedOrigins.includes(o)) return true;
   // Browsers on a loopback bind may come from loopback origins only.
